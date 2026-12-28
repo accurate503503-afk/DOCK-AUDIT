@@ -60,7 +60,7 @@ footer{text-align:center;font-size:13px;color:#51665a;padding:12px}footer a{colo
 <button id="new">＋ NEW AUDIT</button>
 </div><div id="dash" hidden><section><h2>Dock audit line items</h2><label>View by<select id="mode"><option>Day</option><option>Week</option><option>Month</option><option>Year</option></select></label><label>Period<select id="period"></select></label><div class="tiles" id="stats"></div><div id="chart"></div></section>
 <section><h2>FTR % (First Time Right)</h2><label>Month<select id="fm"></select></label><div id="ftrsum" class="tile"></div><button id="wa">Share FTR % on WhatsApp</button><table><thead><tr><th>Date</th><th>Total</th><th>OK</th><th>FTR %</th></tr></thead><tbody id="ftr"></tbody></table></section>
-<section><h2>Entries</h2><div id="tree"></div><button class="o" id="csv">Export this month to Excel</button></section></div><footer>Created by Sourabh Vijay Patil. If any doubts please contact <a href="tel:8087233867">8087233867</a></footer></main><div id="toast" role="alert" hidden></div>
+<section><h2>Entries</h2><div id="tree"></div><button class="o" id="csv">Export this month to Excel</button><p><button type="button" class="o" id="bk">Backup data</button> <button type="button" class="o" id="rs">Restore data</button><input id="rsf" type="file" accept=".json,application/json" hidden></p></section></div><footer>Created by Sourabh Vijay Patil. If any doubts please contact <a href="tel:8087233867">8087233867</a></footer></main><div id="toast" role="alert" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="zxing.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -257,5 +257,19 @@ $('csv').onclick=()=>{const cols=[['Date','date'],['Dock Audit Sr No','sr'],['Ti
  const ws=XLSX.utils.aoa_to_sheet([cols.map(c=>c[0]),...load('log',[]).filter(r=>r.date.startsWith(today().slice(0,7))).map(r=>({...r,status:nok(r)?'NOK':'OK'})).map(r=>cols.map(c=>r[c[1]]??''))]);ws['!cols']=cols.map(()=>({wch:18}));
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Dock Audit');XLSX.writeFile(wb,'Dock Audit record '+today().slice(0,7)+'.xlsx')};
 const net=()=>$('net').textContent=navigator.onLine?'Online':'Offline';ononline=onoffline=net;net();lists();draw();{const l=load('last','');if(l){$('saved').value=l;$('saved').onchange();summary();$('insp').open=!signed}}daily();page(0);
+// backup and restore
+const BK=['insp','custs','log','last'];
+$('bk').onclick=()=>{const data={};BK.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)data[k]=v});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'Dock Audit',data})],{type:'application/json'}));a.download='Dock Audit backup '+new Date().toLocaleDateString('en-CA')+'.json';document.body.appendChild(a).click();a.remove()};
+$('rs').onclick=()=>$('rsf').click();
+$('rsf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const j=JSON.parse(await f.text());if(j.app!=='Dock Audit')return alert('This file is not a backup of this app.');
+  if(!confirm('Restore this backup? Records are added to the ones already on this device.'))return;
+  for(const k of BK){const v=j.data[k];if(v===undefined)continue;const old=localStorage.getItem(k);
+   if(k==='log'){const all=[...JSON.parse(old||'[]'),...JSON.parse(v)];localStorage.setItem(k,JSON.stringify([...new Map(all.map(r=>[JSON.stringify(r),r])).values()].sort((a,b)=>a.date.localeCompare(b.date))))}
+   else if(old===null)localStorage.setItem(k,v);
+   else if(k.endsWith('custs'))localStorage.setItem(k,JSON.stringify([...new Set([...JSON.parse(old),...JSON.parse(v)])]));
+   else if(k==='insp')localStorage.setItem(k,JSON.stringify([...new Map([...JSON.parse(v),...JSON.parse(old)].map(p=>[p.id,p])).values()]))}
+  alert('Backup restored.');location.reload()}catch{alert('Could not restore this file.')}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
